@@ -4,8 +4,14 @@
     <title>My Game</title>
 </head>
 <body>
-
-    <h1>My First Game</h1>
-
+ <h1>My First Game</h1>\
+<script>let stockprice=160
+let previousprice=100
+let pricechange= stockprice - previousprice
+let percentagechange=(stockprice-previousprice)/previousprice*100
+document.GetElementById("percentage").innertext=percentagechange
+console.log(pricechange)
+</script>
+<P id=percentage>0</P>
 </body>
 </html>
