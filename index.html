@@ -1,26 +1,36 @@
-window.onload = function() {
 <!DOCTYPE html>
 <html>
 <head>
-    <title>My Game</title>
+    <title>My Stock Calculator</title>
 </head>
+
 <body>
 
-<h1>My First Game</h1>
+    <h1>My First Stock Calculator</h1>
 
-<p id="percentage">0</p>
+    <h2>Percentage Change:</h2>
+    <p id="percentage">0%</p>
 
-<script>
-let stockprice = 160;
-let previousprice = 100;
-let pricechange = stockprice - previousprice;
-let percentagechange = (stockprice - previousprice) / previousprice * 100;
+    <h2>Price Change:</h2>
+    <p id="pricechange">0</p>
 
-document.getElementById("percentage").innerText = percentagechange;
+    <script>
 
-console.log(pricechange); 
-};
-</script>
+    let stockprice = 160;
+    let previousprice = 100;
+
+    let pricechange = stockprice - previousprice;
+
+    let percentagechange = 
+    (stockprice - previousprice) / previousprice * 100;
+
+    document.getElementById("percentage").innerText = percentagechange + "%";
+
+    document.getElementById("pricechange").innerText = "$" + pricechange;
+
+    console.log(pricechange);
+
+    </script>
 
 </body>
 </html>
