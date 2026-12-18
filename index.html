@@ -10,7 +10,6 @@
     <h1>My Stock Analyzer</h1>
 
     <input type="text" id="ticker" placeholder="Enter ticker (AAPL, NVDA...)">
-
     <button onclick="calculate()">Analyze Stock</button>
 
     <h2>Company:</h2>
@@ -24,6 +23,9 @@
 
     <h2>Price Change:</h2>
     <p id="pricechange">$0</p>
+
+    <h2>30-Day Historical Average:</h2>
+    <p id="average">$0</p>
 
     <script>
 
@@ -44,8 +46,8 @@
 
             let data = await response.json();
 
-            if (data.status === "error" || data.code) {
-                alert("Stock not found: " + (data.message || "Try another ticker"));
+            if (!response.ok || data.error || data.status === "error") {
+                alert("Stock not found: " + (data.message || data.error || "Try another ticker"));
                 return;
             }
 
@@ -53,13 +55,30 @@
             let pricechange = Number(data.change);
             let percentagechange = Number(data.percent_change);
 
+            let prices = data.history.map(day => Number(day.close));
+
+            if (prices.length === 0 || prices.some(price => !Number.isFinite(price))) {
+                alert("Historical prices are unavailable.");
+                return;
+            }
+
+            let total = 0;
+
+            for (let i = 0; i < prices.length; i++) {
+                total = total + prices[i];
+            }
+
+            let average = total / prices.length;
+
             document.getElementById("company").innerText = data.name;
             document.getElementById("price").innerText = "$" + stockprice.toFixed(2);
             document.getElementById("percentage").innerText = percentagechange.toFixed(2) + "%";
             document.getElementById("pricechange").innerText = "$" + pricechange.toFixed(2);
+            document.getElementById("average").innerText = "$" + average.toFixed(2);
 
         } catch (error) {
 
+            console.error(error);
             alert("Could not retrieve stock data.");
 
         }
