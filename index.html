@@ -18,14 +18,25 @@
     <h2>Current Price:</h2>
     <p id="price">$0</p>
 
-    <h2>Percentage Change:</h2>
+    <h2>Daily Change:</h2>
     <p id="percentage">0%</p>
-
-    <h2>Price Change:</h2>
     <p id="pricechange">$0</p>
 
     <h2>30-Day Historical Average:</h2>
     <p id="average">$0</p>
+
+    <h2>Historical Movement Statistics:</h2>
+    <p id="upChance">Estimated upward days: --</p>
+    <p id="downChance">Estimated downward days: --</p>
+
+    <h2>Estimated Future Prices:</h2>
+    <p id="dayPrediction">1 day: --</p>
+    <p id="weekPrediction">1 week: --</p>
+    <p id="monthPrediction">1 month: --</p>
+
+    <p id="notice">
+        Estimates are based on historical movement, not guaranteed predictions.
+    </p>
 
     <script>
 
@@ -57,12 +68,15 @@
 
             let prices = data.history.map(day => Number(day.close));
 
-            if (prices.length === 0 || prices.some(price => !Number.isFinite(price))) {
-                alert("Historical prices are unavailable.");
+            if (prices.length < 2 || prices.some(price => !Number.isFinite(price) || price <= 0)) {
+                alert("Not enough historical prices.");
                 return;
             }
 
             let total = 0;
+            let upDays = 0;
+            let downDays = 0;
+            let totalReturn = 0;
 
             for (let i = 0; i < prices.length; i++) {
                 total = total + prices[i];
@@ -70,11 +84,51 @@
 
             let average = total / prices.length;
 
+            for (let i = 1; i < prices.length; i++) {
+
+                let dailyReturn = (prices[i - 1] - prices[i]) / prices[i - 1];
+
+                totalReturn = totalReturn + dailyReturn;
+
+                if (dailyReturn > 0) {
+                    upDays++;
+                } else if (dailyReturn < 0) {
+                    downDays++;
+                }
+            }
+
+            let movementDays = upDays + downDays;
+
+            let upChance = (upDays / movementDays) * 100;
+            let downChance = (downDays / movementDays) * 100;
+
+            let averageDailyReturn = totalReturn / (prices.length - 1);
+
+            let dayPrediction = stockprice * (1 + averageDailyReturn);
+            let weekPrediction = stockprice * Math.pow(1 + averageDailyReturn, 5);
+            let monthPrediction = stockprice * Math.pow(1 + averageDailyReturn, 21);
+
             document.getElementById("company").innerText = data.name;
             document.getElementById("price").innerText = "$" + stockprice.toFixed(2);
             document.getElementById("percentage").innerText = percentagechange.toFixed(2) + "%";
             document.getElementById("pricechange").innerText = "$" + pricechange.toFixed(2);
+
             document.getElementById("average").innerText = "$" + average.toFixed(2);
+
+            document.getElementById("upChance").innerText =
+                "Historical upward days: " + upChance.toFixed(1) + "%";
+
+            document.getElementById("downChance").innerText =
+                "Historical downward days: " + downChance.toFixed(1) + "%";
+
+            document.getElementById("dayPrediction").innerText =
+                "1 day: $" + dayPrediction.toFixed(2);
+
+            document.getElementById("weekPrediction").innerText =
+                "1 week: $" + weekPrediction.toFixed(2);
+
+            document.getElementById("monthPrediction").innerText =
+                "1 month: $" + monthPrediction.toFixed(2);
 
         } catch (error) {
 
