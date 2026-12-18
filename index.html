@@ -4,7 +4,6 @@
 <head>
     <title>Advanced Stock Analyzer</title>
 </head>
-
 <body>
 
     <h1>Advanced Stock Analyzer</h1>
@@ -28,41 +27,70 @@
     <p id="weekPrediction">1 week: --</p>
     <p id="monthPrediction">1 month: --</p>
 
-    <hr>
+    <h2>Automatic Company News</h2>
+    <p id="newsStatus">Search for a stock to load news.</p>
+    <div id="news"></div>
 
-    <h2>Company Event Analysis</h2>
-
-    <label>Upcoming event:</label>
-    <input type="text" id="event" placeholder="FDA approval, medication launch...">
-
-    <label>Event date:</label>
-    <input type="date" id="eventDate">
-
-    <label>Event details:</label>
-    <input type="text" id="eventDetails" placeholder="Describe the announcement">
-
-    <button onclick="analyzeEvent()">Analyze Event</button>
-
-    <p id="eventResult">No event analyzed yet.</p>
+    <h2>Event Analysis</h2>
+    <p id="eventAnalysis">Waiting for company news...</p>
 
     <h2>Important Disclaimer</h2>
     <p>
-        Price estimates and event analysis are educational estimates.
-        They cannot reliably predict stock movements or FDA decisions.
+        Historical statistics and price estimates are not reliable
+        predictions of future performance. News classifications are
+        basic keyword estimates, not verified financial analysis.
     </p>
 
     <script>
 
-    let currentStockPrice = 0;
+    function classifyNews(headline) {
+
+        let text = headline.toLowerCase();
+
+        let positiveWords = [
+            "approval", "approved", "success",
+            "positive", "growth", "launch",
+            "partnership", "beat estimates",
+            "strong results", "clearance"
+        ];
+
+        let negativeWords = [
+            "rejection", "rejected", "failure",
+            "lawsuit", "decline", "loss",
+            "delay", "warning", "recall",
+            "misses estimates", "safety concern"
+        ];
+
+        let positive = 0;
+        let negative = 0;
+
+        for (let word of positiveWords) {
+            if (text.includes(word)) positive++;
+        }
+
+        for (let word of negativeWords) {
+            if (text.includes(word)) negative++;
+        }
+
+        if (positive > negative) return "Potentially positive";
+        if (negative > positive) return "Potentially negative";
+
+        return "Neutral or uncertain";
+    }
+
 
     async function calculate() {
 
-        let ticker = document.getElementById("ticker").value.trim();
+        let ticker = document.getElementById("ticker").value.trim().toUpperCase();
 
         if (!ticker) {
             alert("Enter a stock ticker!");
             return;
         }
+
+        document.getElementById("newsStatus").innerText = "Loading company news...";
+        document.getElementById("news").innerHTML = "";
+        document.getElementById("eventAnalysis").innerText = "Analyzing news...";
 
         try {
 
@@ -86,15 +114,13 @@
                 return;
             }
 
-            currentStockPrice = stockprice;
-
             let total = 0;
             let upDays = 0;
             let downDays = 0;
             let totalReturn = 0;
 
-            for (let i = 0; i < prices.length; i++) {
-                total += prices[i];
+            for (let price of prices) {
+                total += price;
             }
 
             let average = total / prices.length;
@@ -105,17 +131,13 @@
 
                 totalReturn += dailyReturn;
 
-                if (dailyReturn > 0) {
-                    upDays++;
-                } else if (dailyReturn < 0) {
-                    downDays++;
-                }
+                if (dailyReturn > 0) upDays++;
+                else if (dailyReturn < 0) downDays++;
             }
 
             let movementDays = upDays + downDays;
-
-            let upChance = upDays / movementDays * 100;
-            let downChance = downDays / movementDays * 100;
+            let upChance = movementDays ? upDays / movementDays * 100 : 0;
+            let downChance = movementDays ? downDays / movementDays * 100 : 0;
 
             let averageDailyReturn = totalReturn / (prices.length - 1);
 
@@ -125,9 +147,7 @@
 
             document.getElementById("company").innerText = data.name;
             document.getElementById("price").innerText = "$" + stockprice.toFixed(2);
-
-            document.getElementById("average").innerText =
-                "30-day average: $" + average.toFixed(2);
+            document.getElementById("average").innerText = "$" + average.toFixed(2);
 
             document.getElementById("upChance").innerText =
                 "Historical upward days: " + upChance.toFixed(1) + "%";
@@ -136,47 +156,73 @@
                 "Historical downward days: " + downChance.toFixed(1) + "%";
 
             document.getElementById("dayPrediction").innerText =
-                "1 day: $" + dayPrediction.toFixed(2);
+                "1 day estimate: $" + dayPrediction.toFixed(2);
 
             document.getElementById("weekPrediction").innerText =
-                "1 week: $" + weekPrediction.toFixed(2);
+                "1 week estimate: $" + weekPrediction.toFixed(2);
 
             document.getElementById("monthPrediction").innerText =
-                "1 month: $" + monthPrediction.toFixed(2);
+                "1 month estimate: $" + monthPrediction.toFixed(2);
+
+
+            let news = Array.isArray(data.news) ? data.news : [];
+
+            document.getElementById("newsStatus").innerText =
+                news.length + " recent company news articles found.";
+
+            let positiveCount = 0;
+            let negativeCount = 0;
+            let neutralCount = 0;
+
+            for (let article of news) {
+
+                let headline = article.headline || "Untitled article";
+                let classification = classifyNews(headline);
+
+                if (classification === "Potentially positive") positiveCount++;
+                else if (classification === "Potentially negative") negativeCount++;
+                else neutralCount++;
+
+                let articleBox = document.createElement("div");
+                articleBox.style.border = "1px solid gray";
+                articleBox.style.padding = "10px";
+                articleBox.style.margin = "10px 0";
+
+                let title = document.createElement("h3");
+                title.innerText = headline;
+
+                let label = document.createElement("p");
+                label.innerText = "Keyword classification: " + classification;
+
+                let summary = document.createElement("p");
+                summary.innerText = article.summary || "";
+
+                articleBox.append(title, label, summary);
+
+                if (article.url) {
+                    let link = document.createElement("a");
+                    link.href = article.url;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.innerText = "Read article";
+                    articleBox.appendChild(link);
+                }
+
+                document.getElementById("news").appendChild(articleBox);
+            }
+
+            document.getElementById("eventAnalysis").innerText =
+                "Potentially positive headlines: " + positiveCount +
+                "\nPotentially negative headlines: " + negativeCount +
+                "\nNeutral or uncertain headlines: " + neutralCount +
+                "\n\nThese are keyword classifications, not actual probabilities of a stock rising or falling.";
 
         } catch (error) {
+
             console.error(error);
             alert("Could not retrieve stock data.");
+
         }
-    }
-
-    function analyzeEvent() {
-
-        let event = document.getElementById("event").value.trim();
-        let date = document.getElementById("eventDate").value;
-        let details = document.getElementById("eventDetails").value.trim();
-
-        if (!event || !details) {
-            alert("Enter an event and its details.");
-            return;
-        }
-
-        let result = "Event: " + event + "\n";
-        result += "Date: " + (date || "Not provided") + "\n";
-        result += "Details: " + details + "\n\n";
-
-        result += "Potential positive factors:\n";
-        result += "- Successful launch or approval could improve expectations.\n";
-        result += "- Strong sales could improve future revenue.\n\n";
-
-        result += "Potential negative factors:\n";
-        result += "- Delays or regulatory setbacks.\n";
-        result += "- Weak sales or high launch costs.\n";
-        result += "- Investors may have already priced in good news.\n\n";
-
-        result += "The actual impact depends on the event outcome and market expectations.";
-
-        document.getElementById("eventResult").innerText = result;
     }
 
     </script>
