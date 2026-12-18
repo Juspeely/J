@@ -2,43 +2,58 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>My Stock Analyzer</title>
+    <title>Advanced Stock Analyzer</title>
 </head>
 
 <body>
 
-    <h1>My Stock Analyzer</h1>
+    <h1>Advanced Stock Analyzer</h1>
 
-    <input type="text" id="ticker" placeholder="Enter ticker (AAPL, NVDA...)">
+    <input type="text" id="ticker" placeholder="Enter ticker (MLYS, AAPL, NVDA)">
     <button onclick="calculate()">Analyze Stock</button>
 
-    <h2>Company:</h2>
+    <h2>Company</h2>
     <p id="company">Waiting...</p>
 
-    <h2>Current Price:</h2>
-    <p id="price">$0</p>
+    <h2>Current Price</h2>
+    <p id="price">--</p>
 
-    <h2>Daily Change:</h2>
-    <p id="percentage">0%</p>
-    <p id="pricechange">$0</p>
+    <h2>Historical Movement</h2>
+    <p id="average">Average: --</p>
+    <p id="upChance">Historical upward days: --</p>
+    <p id="downChance">Historical downward days: --</p>
 
-    <h2>30-Day Historical Average:</h2>
-    <p id="average">$0</p>
-
-    <h2>Historical Movement Statistics:</h2>
-    <p id="upChance">Estimated upward days: --</p>
-    <p id="downChance">Estimated downward days: --</p>
-
-    <h2>Estimated Future Prices:</h2>
+    <h2>Estimated Prices</h2>
     <p id="dayPrediction">1 day: --</p>
     <p id="weekPrediction">1 week: --</p>
     <p id="monthPrediction">1 month: --</p>
 
-    <p id="notice">
-        Estimates are based on historical movement, not guaranteed predictions.
+    <hr>
+
+    <h2>Company Event Analysis</h2>
+
+    <label>Upcoming event:</label>
+    <input type="text" id="event" placeholder="FDA approval, medication launch...">
+
+    <label>Event date:</label>
+    <input type="date" id="eventDate">
+
+    <label>Event details:</label>
+    <input type="text" id="eventDetails" placeholder="Describe the announcement">
+
+    <button onclick="analyzeEvent()">Analyze Event</button>
+
+    <p id="eventResult">No event analyzed yet.</p>
+
+    <h2>Important Disclaimer</h2>
+    <p>
+        Price estimates and event analysis are educational estimates.
+        They cannot reliably predict stock movements or FDA decisions.
     </p>
 
     <script>
+
+    let currentStockPrice = 0;
 
     async function calculate() {
 
@@ -52,26 +67,26 @@
         try {
 
             let response = await fetch(
-                "https://round-limit-9d75.pmarinco07.workers.dev/?ticker=" + encodeURIComponent(ticker)
+                "https://round-limit-9d75.pmarinco07.workers.dev/?ticker=" +
+                encodeURIComponent(ticker)
             );
 
             let data = await response.json();
 
             if (!response.ok || data.error || data.status === "error") {
-                alert("Stock not found: " + (data.message || data.error || "Try another ticker"));
+                alert("Could not find stock: " + (data.message || data.error));
                 return;
             }
 
             let stockprice = Number(data.close);
-            let pricechange = Number(data.change);
-            let percentagechange = Number(data.percent_change);
-
             let prices = data.history.map(day => Number(day.close));
 
-            if (prices.length < 2 || prices.some(price => !Number.isFinite(price) || price <= 0)) {
-                alert("Not enough historical prices.");
+            if (prices.length < 2 || !Number.isFinite(stockprice)) {
+                alert("Not enough stock data.");
                 return;
             }
+
+            currentStockPrice = stockprice;
 
             let total = 0;
             let upDays = 0;
@@ -79,16 +94,16 @@
             let totalReturn = 0;
 
             for (let i = 0; i < prices.length; i++) {
-                total = total + prices[i];
+                total += prices[i];
             }
 
             let average = total / prices.length;
 
             for (let i = 1; i < prices.length; i++) {
 
-                let dailyReturn = (prices[i - 1] - prices[i]) / prices[i - 1];
+                let dailyReturn = (prices[i] - prices[i - 1]) / prices[i - 1];
 
-                totalReturn = totalReturn + dailyReturn;
+                totalReturn += dailyReturn;
 
                 if (dailyReturn > 0) {
                     upDays++;
@@ -99,8 +114,8 @@
 
             let movementDays = upDays + downDays;
 
-            let upChance = (upDays / movementDays) * 100;
-            let downChance = (downDays / movementDays) * 100;
+            let upChance = upDays / movementDays * 100;
+            let downChance = downDays / movementDays * 100;
 
             let averageDailyReturn = totalReturn / (prices.length - 1);
 
@@ -110,10 +125,9 @@
 
             document.getElementById("company").innerText = data.name;
             document.getElementById("price").innerText = "$" + stockprice.toFixed(2);
-            document.getElementById("percentage").innerText = percentagechange.toFixed(2) + "%";
-            document.getElementById("pricechange").innerText = "$" + pricechange.toFixed(2);
 
-            document.getElementById("average").innerText = "$" + average.toFixed(2);
+            document.getElementById("average").innerText =
+                "30-day average: $" + average.toFixed(2);
 
             document.getElementById("upChance").innerText =
                 "Historical upward days: " + upChance.toFixed(1) + "%";
@@ -131,12 +145,38 @@
                 "1 month: $" + monthPrediction.toFixed(2);
 
         } catch (error) {
-
             console.error(error);
             alert("Could not retrieve stock data.");
+        }
+    }
 
+    function analyzeEvent() {
+
+        let event = document.getElementById("event").value.trim();
+        let date = document.getElementById("eventDate").value;
+        let details = document.getElementById("eventDetails").value.trim();
+
+        if (!event || !details) {
+            alert("Enter an event and its details.");
+            return;
         }
 
+        let result = "Event: " + event + "\n";
+        result += "Date: " + (date || "Not provided") + "\n";
+        result += "Details: " + details + "\n\n";
+
+        result += "Potential positive factors:\n";
+        result += "- Successful launch or approval could improve expectations.\n";
+        result += "- Strong sales could improve future revenue.\n\n";
+
+        result += "Potential negative factors:\n";
+        result += "- Delays or regulatory setbacks.\n";
+        result += "- Weak sales or high launch costs.\n";
+        result += "- Investors may have already priced in good news.\n\n";
+
+        result += "The actual impact depends on the event outcome and market expectations.";
+
+        document.getElementById("eventResult").innerText = result;
     }
 
     </script>
