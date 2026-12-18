@@ -3,229 +3,252 @@
 <html>
 <head>
     <title>Advanced Stock Analyzer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: white;
+            padding: 25px;
+            max-width: 900px;
+            margin: auto;
+        }
+        input, button {
+            padding: 12px;
+            border-radius: 6px;
+            border: none;
+        }
+        button {
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+        }
+        .panel {
+            background: #1e293b;
+            padding: 16px;
+            border-radius: 10px;
+            margin: 15px 0;
+        }
+        .article {
+            border-bottom: 1px solid #475569;
+            padding: 12px 0;
+        }
+        a { color: #60a5fa; }
+        .muted { color: #cbd5e1; }
+    </style>
 </head>
+
 <body>
 
-    <h1>Advanced Stock Analyzer</h1>
+<h1>Advanced Stock Analyzer</h1>
 
-    <input type="text" id="ticker" placeholder="Enter ticker (MLYS, AAPL, NVDA)">
-    <button onclick="calculate()">Analyze Stock</button>
+<input id="ticker" placeholder="Ticker: MLYS, AAPL, NVDA">
+<button onclick="calculate()">Analyze Stock</button>
 
-    <h2>Company</h2>
-    <p id="company">Waiting...</p>
+<div class="panel">
+    <h2 id="company">Company</h2>
+    <h1 id="price">--</h1>
+    <p id="change">Daily change: --</p>
+</div>
 
-    <h2>Current Price</h2>
-    <p id="price">--</p>
-
-    <h2>Historical Movement</h2>
-    <p id="average">Average: --</p>
+<div class="panel">
+    <h2>Historical Analysis</h2>
+    <p id="average">30-day average: --</p>
     <p id="upChance">Historical upward days: --</p>
     <p id="downChance">Historical downward days: --</p>
+</div>
 
+<div class="panel">
     <h2>Estimated Prices</h2>
-    <p id="dayPrediction">1 day: --</p>
-    <p id="weekPrediction">1 week: --</p>
-    <p id="monthPrediction">1 month: --</p>
+    <p id="day">1 day: --</p>
+    <p id="week">1 week: --</p>
+    <p id="month">1 month: --</p>
+</div>
 
+<div class="panel">
     <h2>Automatic Company News</h2>
-    <p id="newsStatus">Search for a stock to load news.</p>
+    <p id="newsStatus" class="muted">Search for a ticker to load news.</p>
     <div id="news"></div>
+</div>
 
-    <h2>Event Analysis</h2>
-    <p id="eventAnalysis">Waiting for company news...</p>
+<div class="panel">
+    <h2>News Overview</h2>
+    <p id="positive">Potentially positive: --</p>
+    <p id="negative">Potentially negative: --</p>
+    <p id="neutral">Neutral or uncertain: --</p>
+    <p id="eventSummary" class="muted">Waiting for news...</p>
+</div>
 
-    <h2>Important Disclaimer</h2>
-    <p>
-        Historical statistics and price estimates are not reliable
-        predictions of future performance. News classifications are
-        basic keyword estimates, not verified financial analysis.
-    </p>
+<p class="muted">
+    Educational estimates only. Historical patterns and headline
+    classifications do not predict future stock performance.
+</p>
 
-    <script>
+<script>
 
-    function classifyNews(headline) {
+function classifyNews(headline) {
+    let text = headline.toLowerCase();
 
-        let text = headline.toLowerCase();
+    let positiveWords = [
+        "approval", "approved", "success", "positive",
+        "growth", "launch", "partnership", "beat estimates",
+        "strong results", "clearance"
+    ];
 
-        let positiveWords = [
-            "approval", "approved", "success",
-            "positive", "growth", "launch",
-            "partnership", "beat estimates",
-            "strong results", "clearance"
-        ];
+    let negativeWords = [
+        "rejection", "rejected", "failure", "lawsuit",
+        "decline", "loss", "delay", "warning",
+        "recall", "misses estimates"
+    ];
 
-        let negativeWords = [
-            "rejection", "rejected", "failure",
-            "lawsuit", "decline", "loss",
-            "delay", "warning", "recall",
-            "misses estimates", "safety concern"
-        ];
+    let positive = positiveWords.filter(word => text.includes(word)).length;
+    let negative = negativeWords.filter(word => text.includes(word)).length;
+
+    if (positive > negative) return "Potentially positive";
+    if (negative > positive) return "Potentially negative";
+    return "Neutral or uncertain";
+}
+
+async function calculate() {
+
+    let ticker = document.getElementById("ticker").value.trim().toUpperCase();
+
+    if (!ticker) {
+        alert("Enter a stock ticker.");
+        return;
+    }
+
+    document.getElementById("newsStatus").innerText = "Loading...";
+    document.getElementById("news").innerHTML = "";
+
+    try {
+
+        let response = await fetch(
+            "https://round-limit-9d75.pmarinco07.workers.dev/?ticker=" +
+            encodeURIComponent(ticker)
+        );
+
+        let data = await response.json();
+
+        if (!response.ok || data.error) {
+            throw new Error(data.error || "Stock lookup failed");
+        }
+
+        let price = Number(data.close);
+        let prices = (data.history || []).map(day => Number(day.close));
+
+        if (!Number.isFinite(price) || prices.length < 2) {
+            throw new Error("Insufficient price history");
+        }
+
+        let total = 0;
+        let up = 0;
+        let down = 0;
+        let totalReturn = 0;
+
+        for (let value of prices) total += value;
+
+        for (let i = 1; i < prices.length; i++) {
+            let change = (prices[i] - prices[i - 1]) / prices[i - 1];
+            totalReturn += change;
+
+            if (change > 0) up++;
+            if (change < 0) down++;
+        }
+
+        let average = total / prices.length;
+        let days = up + down;
+        let dailyReturn = totalReturn / (prices.length - 1);
+
+        document.getElementById("company").innerText = data.name;
+        document.getElementById("price").innerText = "$" + price.toFixed(2);
+
+        document.getElementById("change").innerText =
+            "Daily change: $" + Number(data.change).toFixed(2) +
+            " (" + Number(data.percent_change).toFixed(2) + "%)";
+
+        document.getElementById("average").innerText =
+            "30-day average: $" + average.toFixed(2);
+
+        document.getElementById("upChance").innerText =
+            "Historical upward days: " + (days ? up / days * 100 : 0).toFixed(1) + "%";
+
+        document.getElementById("downChance").innerText =
+            "Historical downward days: " + (days ? down / days * 100 : 0).toFixed(1) + "%";
+
+        document.getElementById("day").innerText =
+            "1 day estimate: $" + (price * (1 + dailyReturn)).toFixed(2);
+
+        document.getElementById("week").innerText =
+            "1 week estimate: $" + (price * Math.pow(1 + dailyReturn, 5)).toFixed(2);
+
+        document.getElementById("month").innerText =
+            "1 month estimate: $" + (price * Math.pow(1 + dailyReturn, 21)).toFixed(2);
+
+        let articles = Array.isArray(data.news) ? data.news : [];
 
         let positive = 0;
         let negative = 0;
+        let neutral = 0;
 
-        for (let word of positiveWords) {
-            if (text.includes(word)) positive++;
+        document.getElementById("newsStatus").innerText =
+            articles.length + " articles found.";
+
+        for (let article of articles) {
+
+            let headline = article.headline || "Untitled article";
+            let category = classifyNews(headline);
+
+            if (category === "Potentially positive") positive++;
+            else if (category === "Potentially negative") negative++;
+            else neutral++;
+
+            let box = document.createElement("div");
+            box.className = "article";
+
+            let title = document.createElement("h3");
+            title.innerText = headline;
+
+            let label = document.createElement("p");
+            label.innerText = category;
+
+            let summary = document.createElement("p");
+            summary.innerText = article.summary || "";
+
+            box.append(title, label, summary);
+
+            if (article.url) {
+                let link = document.createElement("a");
+                link.href = article.url;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.innerText = "Read article";
+                box.appendChild(link);
+            }
+
+            document.getElementById("news").appendChild(box);
         }
 
-        for (let word of negativeWords) {
-            if (text.includes(word)) negative++;
-        }
+        document.getElementById("positive").innerText =
+            "Potentially positive: " + positive;
 
-        if (positive > negative) return "Potentially positive";
-        if (negative > positive) return "Potentially negative";
+        document.getElementById("negative").innerText =
+            "Potentially negative: " + negative;
 
-        return "Neutral or uncertain";
+        document.getElementById("neutral").innerText =
+            "Neutral or uncertain: " + neutral;
+
+        document.getElementById("eventSummary").innerText =
+            articles.length
+            ? "News keyword counts are not verified event outcomes or probabilities of future price movement."
+            : "No recent company news was returned.";
+
+    } catch (error) {
+        console.error(error);
+        alert(error.message);
+        document.getElementById("newsStatus").innerText = "Could not load news.";
     }
+}
 
-
-    async function calculate() {
-
-        let ticker = document.getElementById("ticker").value.trim().toUpperCase();
-
-        if (!ticker) {
-            alert("Enter a stock ticker!");
-            return;
-        }
-
-        document.getElementById("newsStatus").innerText = "Loading company news...";
-        document.getElementById("news").innerHTML = "";
-        document.getElementById("eventAnalysis").innerText = "Analyzing news...";
-
-        try {
-
-            let response = await fetch(
-                "https://round-limit-9d75.pmarinco07.workers.dev/?ticker=" +
-                encodeURIComponent(ticker)
-            );
-
-            let data = await response.json();
-
-            if (!response.ok || data.error || data.status === "error") {
-                alert("Could not find stock: " + (data.message || data.error));
-                return;
-            }
-
-            let stockprice = Number(data.close);
-            let prices = data.history.map(day => Number(day.close));
-
-            if (prices.length < 2 || !Number.isFinite(stockprice)) {
-                alert("Not enough stock data.");
-                return;
-            }
-
-            let total = 0;
-            let upDays = 0;
-            let downDays = 0;
-            let totalReturn = 0;
-
-            for (let price of prices) {
-                total += price;
-            }
-
-            let average = total / prices.length;
-
-            for (let i = 1; i < prices.length; i++) {
-
-                let dailyReturn = (prices[i] - prices[i - 1]) / prices[i - 1];
-
-                totalReturn += dailyReturn;
-
-                if (dailyReturn > 0) upDays++;
-                else if (dailyReturn < 0) downDays++;
-            }
-
-            let movementDays = upDays + downDays;
-            let upChance = movementDays ? upDays / movementDays * 100 : 0;
-            let downChance = movementDays ? downDays / movementDays * 100 : 0;
-
-            let averageDailyReturn = totalReturn / (prices.length - 1);
-
-            let dayPrediction = stockprice * (1 + averageDailyReturn);
-            let weekPrediction = stockprice * Math.pow(1 + averageDailyReturn, 5);
-            let monthPrediction = stockprice * Math.pow(1 + averageDailyReturn, 21);
-
-            document.getElementById("company").innerText = data.name;
-            document.getElementById("price").innerText = "$" + stockprice.toFixed(2);
-            document.getElementById("average").innerText = "$" + average.toFixed(2);
-
-            document.getElementById("upChance").innerText =
-                "Historical upward days: " + upChance.toFixed(1) + "%";
-
-            document.getElementById("downChance").innerText =
-                "Historical downward days: " + downChance.toFixed(1) + "%";
-
-            document.getElementById("dayPrediction").innerText =
-                "1 day estimate: $" + dayPrediction.toFixed(2);
-
-            document.getElementById("weekPrediction").innerText =
-                "1 week estimate: $" + weekPrediction.toFixed(2);
-
-            document.getElementById("monthPrediction").innerText =
-                "1 month estimate: $" + monthPrediction.toFixed(2);
-
-
-            let news = Array.isArray(data.news) ? data.news : [];
-
-            document.getElementById("newsStatus").innerText =
-                news.length + " recent company news articles found.";
-
-            let positiveCount = 0;
-            let negativeCount = 0;
-            let neutralCount = 0;
-
-            for (let article of news) {
-
-                let headline = article.headline || "Untitled article";
-                let classification = classifyNews(headline);
-
-                if (classification === "Potentially positive") positiveCount++;
-                else if (classification === "Potentially negative") negativeCount++;
-                else neutralCount++;
-
-                let articleBox = document.createElement("div");
-                articleBox.style.border = "1px solid gray";
-                articleBox.style.padding = "10px";
-                articleBox.style.margin = "10px 0";
-
-                let title = document.createElement("h3");
-                title.innerText = headline;
-
-                let label = document.createElement("p");
-                label.innerText = "Keyword classification: " + classification;
-
-                let summary = document.createElement("p");
-                summary.innerText = article.summary || "";
-
-                articleBox.append(title, label, summary);
-
-                if (article.url) {
-                    let link = document.createElement("a");
-                    link.href = article.url;
-                    link.target = "_blank";
-                    link.rel = "noopener noreferrer";
-                    link.innerText = "Read article";
-                    articleBox.appendChild(link);
-                }
-
-                document.getElementById("news").appendChild(articleBox);
-            }
-
-            document.getElementById("eventAnalysis").innerText =
-                "Potentially positive headlines: " + positiveCount +
-                "\nPotentially negative headlines: " + negativeCount +
-                "\nNeutral or uncertain headlines: " + neutralCount +
-                "\n\nThese are keyword classifications, not actual probabilities of a stock rising or falling.";
-
-        } catch (error) {
-
-            console.error(error);
-            alert("Could not retrieve stock data.");
-
-        }
-    }
-
-    </script>
-
+</script>
 </body>
 </html>
